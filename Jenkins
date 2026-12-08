@@ -1,0 +1,53 @@
+pipeline {
+    agent any
+    environment{
+        S3_BUCKET = "vijish-s3-bucket"
+        CLOUDFRONT_DISTRIBUTION_ID = "EFEKLI1P3R08A"
+    }
+ 
+    stages {
+        stage('Checkout') {
+            steps {
+                git branch: 'dev', 
+                credentialsId: 'git_cred', 
+                url: 'https://github.com/Locate360/Locate360-Adminpanel/'
+            }
+        }
+        
+        stage('install depedency') {
+            steps {
+                sh 'node -v'
+                sh 'npm install'
+            }
+        }
+        
+        stage('build app') {
+            steps {
+                sh 'npm run build'
+            }
+        }
+        
+        stage('s3 upload') {
+            steps {
+                withAWS(credentials: 'kiaq_aws_creds') {
+                sh "aws s3 sync dist/  s3://${S3_BUCKET} --delete"
+                }
+                          
+            }
+        }
+        
+        stage('cloudfront') {
+            steps {
+                withAWS(credentials: 'kiaq_aws_creds') {
+                sh '''
+                aws cloudfront create-invalidation \
+                --distribution-id ${CLOUDFRONT_DISTRIBUTION_ID} \
+                --paths "/*"
+                '''
+                }
+                          
+            }
+        }
+    
+    }
+}
